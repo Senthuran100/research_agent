@@ -1,0 +1,18 @@
+# Virtual environment
+.venv/
+
+# ChromaDB data (rebuilt with: python3 main.py ingest)
+chroma_db/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Secrets (for later, such as a web search API key)
+.env
+
+# Your documents, which may be private or work-related
+docs/
+
+# macOS
+.DS_Store
