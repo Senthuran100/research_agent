@@ -16,3 +16,7 @@ docs/
 
 # macOS
 .DS_Store
+
+
+questions.json
+results_*.csv
