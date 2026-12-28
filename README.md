@@ -1,11 +1,11 @@
 # Multi-Agent AI Research Assistant
 
-A local assistant that answers questions from your own documents, cites its sources and reviews its answer before showing it. Written in plain Python to learn how multi-agent systems work.
+A local assistant that answers questions from your own documents, cites its sources and reviews its answer before showing it.
 
-## How it works
+## Architecture
 
 ```
-Question -> Supervisor -> Researcher / Writer / Critic -> Answer
+Streamlit UI -> FastAPI -> LangGraph -> Supervisor -> Researcher / Writer / Critic
 ```
 
 | Agent | Job |
@@ -15,27 +15,25 @@ Question -> Supervisor -> Researcher / Writer / Critic -> Answer
 | Writer | Drafts an answer from that evidence, with file citations |
 | Critic | Approves the draft or returns feedback |
 
-The agents share one `State` object and do not call each other directly.
-
-Researcher tools: `search_documents`, `list_documents`, `read_document`.
+The agents share one `State` object. Researcher tools: `search_documents`, `list_documents`, `read_document`.
 
 ## Tech stack
 
-- Python 3.12
-- Ollama: `qwen3.5:4b` (chat) and `nomic-embed-text` (embeddings)
-- ChromaDB (vector store)
+Python 3.12, Ollama (`qwen3.5:4b`, `nomic-embed-text`), ChromaDB, LangGraph, FastAPI, Streamlit
 
 ## Project structure
 
-```
-research_agents/
-├── docs/            # your .txt and .md files
-├── llm.py           # model calls
-├── tools.py         # ingestion and tools
-├── agents.py        # state and agents
-├── main.py          # orchestration loop
-└── requirements.txt
-```
+| File | Purpose |
+|---|---|
+| `llm.py` | Model calls |
+| `tools.py` | Ingestion and tools |
+| `agents.py` | State and agents |
+| `main.py` | Plain Python orchestration (terminal) |
+| `graph_app.py` | LangGraph orchestration (terminal and API) |
+| `api.py` | HTTP API |
+| `ui.py` | Web page |
+| `eval.py` | Evaluation |
+| `docs/` | Your `.txt` and `.md` files |
 
 ## Setup (macOS)
 
@@ -50,37 +48,68 @@ ollama pull nomic-embed-text
 mkdir -p docs
 ```
 
-## Usage
-
-Add documents to `docs/`, then:
+Add documents to `docs/`, then index them:
 
 ```bash
 python3 main.py ingest   # run again after adding or editing documents
-python3 main.py          # ask questions; press Enter on an empty line to quit
 ```
 
-To try a different model:
+## Run the web app
+
+Use two terminals, both with `.venv` active:
 
 ```bash
-ollama pull qwen3.5:9b
-MODEL=qwen3.5:9b python3 main.py
+python3 -m uvicorn api:app --reload --host 127.0.0.1 --port 8000
+streamlit run ui.py --server.address 127.0.0.1
 ```
+
+- UI: http://localhost:8501
+- API docs: http://127.0.0.1:8000/docs
+
+| Endpoint | Description |
+|---|---|
+| `GET /health` | Status and number of stored chunks |
+| `POST /ask` | Body `{"question": "..."}`. Returns `answer`, `approved`, `tools_used`, `seconds` |
+
+## Run in the terminal
+
+```bash
+python3 main.py        # plain Python version
+python3 graph_app.py   # LangGraph version
+```
+
+## Evaluation
+
+Create `questions.json`:
+
+```json
+[{"question": "...", "expected": "..."}]
+```
+
+Then run `python3 eval.py`. Results are saved to `results_<model>.csv`, and a later run with the same model overwrites it. `eval.py` imports `run` from `main` or `graph_app`; change that line to choose which version to test. Set `MODEL` to change the agents' model. Check the scores by hand, as the judge is a small model.
 
 ## Limitations
 
 - Reads only `.txt` and `.md` files directly inside `docs/`.
-- `read_document` returns only the first 4,000 characters of a file.
+- `read_document` returns only the first 4,000 characters.
 - Deleted or renamed files stay in the index. Delete `chroma_db/` and ingest again.
 - No web search and no memory between questions.
+- The API has no authentication. Keep it on `127.0.0.1`.
 - The critic uses the same model as the writer, so it can miss mistakes.
 
 ## Troubleshooting
 
-`BaseSettings has been moved` when importing ChromaDB: seen with Python 3.15. Recreate `.venv` with Python 3.12.
+- `BaseSettings has been moved`: seen with Python 3.15. Recreate `.venv` with Python 3.12.
+- UI cannot reach the API: check that uvicorn is running.
+
+## Do not commit
+
+`.venv/`, `chroma_db/`, `__pycache__/`, `.env`, `docs/`, `questions.json`, `results_*.csv`
 
 ## Roadmap
 
-- [x] Core multi-agent system with tool calling
-- [ ] Evaluation
-- [ ] LangGraph version
-- [ ] Streamlit interface
+- [x] Multi-agent system with tool calling
+- [x] Evaluation script
+- [x] LangGraph, FastAPI and Streamlit
+- [ ] Web search
+- [ ] MCP server
