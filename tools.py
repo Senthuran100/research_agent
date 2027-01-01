@@ -4,6 +4,13 @@ from pathlib import Path
 import chromadb
 import ollama
 
+import os
+
+from dotenv import load_dotenv
+from tavily import TavilyClient
+
+load_dotenv()
+
 DOCS = Path("docs")
 EMBED_MODEL = "nomic-embed-text"
 collection = chromadb.PersistentClient(path="chroma_db").get_or_create_collection("research")
@@ -62,5 +69,14 @@ def read_document(name: str) -> str:
         return f"No document called {name}."
     return f"[{name}] " + path.read_text(encoding="utf-8", errors="ignore")[:4000]
 
+def web_search(query: str) -> str:
+    """Search the public web. Use only if the local documents lack the answer.
 
-TOOLS = {f.__name__: f for f in (search_documents, list_documents, read_document)}
+    Args:
+        query: A short search query with no private or confidential details.
+    """
+    client = TavilyClient(api_key=os.environ["TAVILY_API_KEY"])
+    results = client.search(query, max_results=3)["results"]
+    return "\n\n".join(f"[{r['url']}] {r['content'][:800]}" for r in results) or "No results."
+
+TOOLS = {f.__name__: f for f in (search_documents, list_documents, read_document, web_search)}

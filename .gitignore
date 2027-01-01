@@ -20,3 +20,4 @@ docs/
 
 questions.json
 results_*.csv
+.env
